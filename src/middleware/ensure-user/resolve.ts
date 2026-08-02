@@ -2,6 +2,7 @@ import { env } from "cloudflare:workers";
 import { getAuthMode, isHostedAuthMode } from "@/lib/auth-mode";
 import { resolveCloudflareAccessContext } from "./cloudflareAccess";
 import { resolveLocalNoAuthContext } from "./delegated";
+import { resolveEveryAppGatewayContext } from "./everyappGateway";
 import { resolveHostedContext } from "./hosted";
 import type { EnsuredUserContext } from "./types";
 
@@ -17,6 +18,9 @@ export async function resolveUserContextFromHeaders(
   }
   if (isHostedAuthMode(authMode)) {
     return resolveHostedContext(headers);
+  }
+  if (authMode === "everyapp_gateway") {
+    return resolveEveryAppGatewayContext(headers);
   }
   return resolveCloudflareAccessContext(headers);
 }

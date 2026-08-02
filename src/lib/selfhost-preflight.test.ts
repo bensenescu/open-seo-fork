@@ -85,6 +85,44 @@ describe("runSelfhostPreflight", () => {
     expect(item?.message).not.toContain("BETTER_AUTH_SECRET,");
   });
 
+  it("passes everyapp_gateway mode with the deploy-provisioned identity vars", () => {
+    const result = runSelfhostPreflight({
+      AUTH_MODE: "everyapp_gateway",
+      EVERYAPP_IDENTITY_PUBLIC_KEYS: '["-----BEGIN PUBLIC KEY-----"]',
+      EVERYAPP_IDENTITY_ISSUER: "https://gateway.example.test",
+      EVERYAPP_APP_ID: "openseo",
+      DATAFORSEO_API_KEY: btoa("user@example.com:secret"),
+    });
+
+    expect(result.failed).toBe(false);
+    expect(itemFor(result, "AUTH_MODE")?.level).toBe("ok");
+  });
+
+  it("fails everyapp_gateway mode listing every missing identity variable", () => {
+    const result = runSelfhostPreflight({
+      AUTH_MODE: "everyapp_gateway",
+      EVERYAPP_IDENTITY_ISSUER: "https://gateway.example.test",
+    });
+
+    expect(result.failed).toBe(true);
+    const item = itemFor(result, "AUTH_MODE");
+    expect(item?.message).toContain("EVERYAPP_IDENTITY_PUBLIC_KEYS");
+    expect(item?.message).toContain("EVERYAPP_APP_ID");
+    expect(item?.message).not.toContain("EVERYAPP_IDENTITY_ISSUER,");
+  });
+
+  it("does not require Cloudflare Access variables in everyapp_gateway mode", () => {
+    const result = runSelfhostPreflight({
+      AUTH_MODE: "everyapp_gateway",
+      EVERYAPP_IDENTITY_PUBLIC_KEYS: '["-----BEGIN PUBLIC KEY-----"]',
+      EVERYAPP_IDENTITY_ISSUER: "https://gateway.example.test",
+      EVERYAPP_APP_ID: "openseo",
+    });
+
+    expect(itemFor(result, "AUTH_MODE")?.message).not.toContain("TEAM_DOMAIN");
+    expect(itemFor(result, "AUTH_MODE")?.message).not.toContain("POLICY_AUD");
+  });
+
   it("mentions ALLOWED_HOST when unset", () => {
     const result = runSelfhostPreflight({ AUTH_MODE: "local_noauth" });
 

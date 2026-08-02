@@ -3,6 +3,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { MCP_SCOPE } from "@/lib/oauth-resource";
 import { resolveCloudflareAccessContext } from "@/middleware/ensure-user/cloudflareAccess";
 import { resolveLocalNoAuthContext } from "@/middleware/ensure-user/delegated";
+import { resolveEveryAppGatewayContext } from "@/middleware/ensure-user/everyappGateway";
 import {
   buildFirstPartyMcpAuthContext,
   createWorkersOAuthMcpProps,
@@ -11,6 +12,7 @@ import {
   runWithMcpToolAuthContext,
   workersOAuthMcpPropsSchema,
 } from "@/server/mcp/context";
+import { responseForAppError } from "@/server/lib/http-errors";
 import { getPublicOrigin } from "@/server/mcp/public-origin";
 import { registerOpenSeoMcpTools } from "@/server/mcp/server";
 
@@ -59,14 +61,33 @@ export async function handleAuthenticatedOpenSeoMcpRequest(
   return handleOpenSeoMcpRequest(request, result.data, env, ctx);
 }
 
+type SelfHostedMcpAuthMode =
+  | "cloudflare_access"
+  | "local_noauth"
+  | "everyapp_gateway";
+
+function resolveSelfHostedMcpContext(
+  request: Request,
+  authMode: SelfHostedMcpAuthMode,
+) {
+  if (authMode === "local_noauth") return resolveLocalNoAuthContext();
+  if (authMode === "everyapp_gateway") {
+    return resolveEveryAppGatewayContext(request.headers);
+  }
+  return resolveCloudflareAccessContext(request.headers);
+}
+
 export async function handleSelfHostedOpenSeoMcpRequest(
   request: Request,
-  authMode: "cloudflare_access" | "local_noauth",
+  authMode: SelfHostedMcpAuthMode,
   env: unknown,
   ctx: ExecutionContext,
 ): Promise<Response> {
   // Self-hosted auth mirrors the app: local_noauth uses the local admin
-  // workspace, while cloudflare_access trusts Cloudflare's Access JWT.
+  // workspace, cloudflare_access trusts Cloudflare's Access JWT, and
+  // everyapp_gateway trusts the gateway's injected identity JWT (the gateway
+  // OAuth-authenticates MCP clients itself and injects identity with
+  // chan: "mcp"; a request that arrives without it gets a clean 401).
   // CORS/preflight still needs to reach the MCP transport before auth context
   // exists, so OPTIONS intentionally bypasses context creation.
   if (request.method === "OPTIONS") {
@@ -74,10 +95,16 @@ export async function handleSelfHostedOpenSeoMcpRequest(
   }
 
   const baseUrl = getPublicOrigin(request);
-  const context =
-    authMode === "local_noauth"
-      ? await resolveLocalNoAuthContext()
-      : await resolveCloudflareAccessContext(request.headers);
+
+  let context;
+  try {
+    context = await resolveSelfHostedMcpContext(request, authMode);
+  } catch (error) {
+    // Raw Worker route: nothing upstream maps thrown AppErrors to a status, so
+    // an unauthenticated client would otherwise see a bare 500.
+    return responseForAppError(error, "MCP authentication failed");
+  }
+
   const props = createWorkersOAuthMcpProps(
     buildFirstPartyMcpAuthContext({
       userId: context.userId,

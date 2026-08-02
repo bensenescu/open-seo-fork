@@ -7,16 +7,17 @@ import type { EnsuredUserContext } from "./types";
 const LOCAL_ADMIN_USER_ID = "local-admin";
 const LOCAL_ADMIN_EMAIL = "admin@localhost";
 
-// Externally-authenticated users (Cloudflare Access, local_noauth) are stored
-// in better-auth's `user` table just like hosted users — only the way we
-// authenticate them differs (per-request, no better-auth session). Keeping a
-// single user table means the OAuth `account` grant and every app table that
-// references `user.id` resolve the same way in all auth modes.
+// Externally-authenticated users (Cloudflare Access, local_noauth,
+// everyapp_gateway) are stored in better-auth's `user` table just like hosted
+// users — only the way we authenticate them differs (per-request, no
+// better-auth session). Keeping a single user table means the OAuth `account`
+// grant and every app table that references `user.id` resolve the same way in
+// all auth modes.
 function deriveUserName(email: string) {
   return email.split("@")[0] || "OpenSEO";
 }
 
-async function ensureUserRecord(userId: string, userEmail: string) {
+export async function ensureUserRecord(userId: string, userEmail: string) {
   const existing = await db.query.user.findFirst({
     columns: { email: true },
     where: eq(user.id, userId),

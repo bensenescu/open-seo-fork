@@ -9,6 +9,7 @@ import { MCP_AUTH_CONTEXT_PROP } from "@/server/mcp/context";
 const selfHostedAuthMocks = vi.hoisted(() => ({
   resolveCloudflareAccessContext: vi.fn(),
   resolveLocalNoAuthContext: vi.fn(),
+  resolveEveryAppGatewayContext: vi.fn(),
 }));
 
 const serverMocks = vi.hoisted(() => ({
@@ -24,6 +25,11 @@ vi.mock("@/middleware/ensure-user/cloudflareAccess", () => ({
 
 vi.mock("@/middleware/ensure-user/delegated", () => ({
   resolveLocalNoAuthContext: selfHostedAuthMocks.resolveLocalNoAuthContext,
+}));
+
+vi.mock("@/middleware/ensure-user/everyappGateway", () => ({
+  resolveEveryAppGatewayContext:
+    selfHostedAuthMocks.resolveEveryAppGatewayContext,
 }));
 
 vi.mock("@/server/mcp/server", () => ({
@@ -100,6 +106,11 @@ describe("handleSelfHostedOpenSeoMcpRequest", () => {
       userEmail: "person@example.com",
       organizationId: "delegated-cloudflare-user",
     });
+    selfHostedAuthMocks.resolveEveryAppGatewayContext.mockResolvedValue({
+      userId: "gateway-user",
+      userEmail: "person@example.com",
+      organizationId: "everyapp-org-1",
+    });
   });
 
   it("accepts local no-auth MCP requests with the local admin context", async () => {
@@ -158,6 +169,53 @@ describe("handleSelfHostedOpenSeoMcpRequest", () => {
       subject: "cloudflare-user",
       baseUrl: "https://open-seo.test",
     });
+  });
+
+  it("accepts every-app gateway MCP requests through the gateway resolver", async () => {
+    const { handleSelfHostedOpenSeoMcpRequest } =
+      await import("@/server/mcp/transport");
+
+    const response = await handleSelfHostedOpenSeoMcpRequest(
+      createMcpRequest(),
+      "everyapp_gateway",
+      {},
+      ctx,
+    );
+    const body = transportOptionsSchema.parse(await response.json());
+
+    expect(response.status).toBe(200);
+    expect(
+      selfHostedAuthMocks.resolveEveryAppGatewayContext,
+    ).toHaveBeenCalledWith(expect.any(Headers));
+    expect(
+      body.options.authContext?.props[MCP_AUTH_CONTEXT_PROP],
+    ).toMatchObject({
+      userId: "gateway-user",
+      userEmail: "person@example.com",
+      organizationId: "everyapp-org-1",
+      subject: "gateway-user",
+      baseUrl: "https://open-seo.test",
+    });
+  });
+
+  it("returns 401 instead of a bare 500 when the identity cannot be resolved", async () => {
+    const { handleSelfHostedOpenSeoMcpRequest } =
+      await import("@/server/mcp/transport");
+    const { AppError } = await import("@/server/lib/errors");
+
+    selfHostedAuthMocks.resolveEveryAppGatewayContext.mockRejectedValue(
+      new AppError("UNAUTHENTICATED"),
+    );
+
+    const response = await handleSelfHostedOpenSeoMcpRequest(
+      createMcpRequest(),
+      "everyapp_gateway",
+      {},
+      ctx,
+    );
+
+    expect(response.status).toBe(401);
+    expect(serverMocks.nextServerId).toBe(0);
   });
 
   // The OOM came from the GET SSE stream pinning a per-request McpServer, so

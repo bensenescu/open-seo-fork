@@ -19,6 +19,7 @@ dist-sourcemaps/
 !.env.preview.example
 !.env.production.example
 !.env.selfhost.example
+.everyapp/
 .vercel
 .output
 .nitro

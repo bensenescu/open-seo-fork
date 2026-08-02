@@ -4,6 +4,7 @@ export const AUTH_MODES = [
   "cloudflare_access",
   "local_noauth",
   "hosted",
+  "everyapp_gateway",
 ] as const;
 
 type AuthMode = (typeof AUTH_MODES)[number];

@@ -41,6 +41,7 @@ export const Route = createFileRoute("/_app/ai")({
 });
 
 function AiPage() {
+  const authMode = getAuthMode(import.meta.env.AUTH_MODE);
   const mcpUrl =
     typeof window === "undefined"
       ? "https://app.openseo.so/mcp"
@@ -55,7 +56,19 @@ function AiPage() {
           domain lookups, and backlink reviews from your editor or chat.
         </p>
 
-        {getAuthMode(import.meta.env.AUTH_MODE) === "cloudflare_access" ? (
+        {authMode === "everyapp_gateway" ? (
+          <div className="alert alert-warning mt-6 text-sm" role="alert">
+            <ShieldAlert className="size-4 shrink-0" />
+            <span>
+              This instance runs behind the every-app gateway, which handles MCP
+              authentication at its perimeter via OAuth. Point your MCP client
+              at the URL below and sign in through the gateway when prompted;
+              clients that only support static API tokens cannot connect.
+            </span>
+          </div>
+        ) : null}
+
+        {authMode === "cloudflare_access" ? (
           <div className="alert alert-warning mt-6 text-sm" role="alert">
             <ShieldAlert className="size-4 shrink-0" />
             <span>
