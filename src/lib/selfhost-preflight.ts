@@ -78,6 +78,33 @@ function checkAuthMode(env: EnvRecord, items: PreflightItem[]): void {
     return;
   }
 
+  if (mode === "everyapp_gateway") {
+    // The Every App CLI provisions these from the gateway's identity keys;
+    // they are never set by hand.
+    const missing = [
+      "EVERYAPP_IDENTITY_PUBLIC_KEYS",
+      "EVERYAPP_IDENTITY_ISSUER",
+      "EVERYAPP_APP_ID",
+    ].filter((name) => !get(env, name));
+    items.push(
+      missing.length
+        ? {
+            key: "auth",
+            name: "AUTH_MODE",
+            level: "fail",
+            message: `everyapp_gateway mode requires ${missing.join(", ")}. See docs/SELF_HOSTING_EVERY_APP.md.`,
+          }
+        : {
+            key: "auth",
+            name: "AUTH_MODE",
+            level: "ok",
+            message:
+              "everyapp_gateway — every-app gateway users, verified from the gateway's signed identity header.",
+          },
+    );
+    return;
+  }
+
   // cloudflare_access (explicit or defaulted)
   const teamDomain = get(env, "TEAM_DOMAIN");
   const policyAud = get(env, "POLICY_AUD");

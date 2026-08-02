@@ -3,6 +3,7 @@ import { env } from "cloudflare:workers";
 import { getAuthMode, isHostedAuthMode } from "@/lib/auth-mode";
 import { resolveCloudflareAccessContext } from "@/middleware/ensure-user/cloudflareAccess";
 import { resolveLocalNoAuthContext } from "@/middleware/ensure-user/delegated";
+import { resolveEveryAppGatewayContext } from "@/middleware/ensure-user/everyappGateway";
 import { responseForAppError } from "@/server/lib/http-errors";
 import { handleSelfHostedGscOAuthCallback } from "@/server/features/gsc/selfHostedOAuth";
 import { getPublicOrigin } from "@/server/mcp/public-origin";
@@ -12,9 +13,12 @@ async function resolveSelfHostedContext(request: Request) {
 
   if (isHostedAuthMode(authMode)) return null;
 
-  return authMode === "local_noauth"
-    ? resolveLocalNoAuthContext()
-    : resolveCloudflareAccessContext(request.headers);
+  if (authMode === "local_noauth") return resolveLocalNoAuthContext();
+  if (authMode === "everyapp_gateway") {
+    return resolveEveryAppGatewayContext(request.headers);
+  }
+
+  return resolveCloudflareAccessContext(request.headers);
 }
 
 async function handleCallbackRequest(request: Request) {

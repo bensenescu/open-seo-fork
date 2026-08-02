@@ -12,10 +12,23 @@ declare namespace Cloudflare {
     // Durable Object backing the SAM in-app agent (see wrangler.jsonc).
     SAM_CHAT: DurableObjectNamespace;
 
-    AUTH_MODE?: "cloudflare_access" | "local_noauth" | "hosted";
+    AUTH_MODE?:
+      | "cloudflare_access"
+      | "local_noauth"
+      | "hosted"
+      | "everyapp_gateway";
     BYPASS_EMAIL_VERIFICATION?: string;
     TEAM_DOMAIN?: string;
     POLICY_AUD?: string;
+
+    // every-app gateway identity (AUTH_MODE=everyapp_gateway). Set by the
+    // deploy from the gateway's /api/deploy/identity-keys response; the keys
+    // are a JSON array of SPKI PEMs. EVERYAPP_DEV is a local-gateway escape
+    // hatch that also trusts the dev signing key — never set it in production.
+    EVERYAPP_IDENTITY_PUBLIC_KEYS?: string;
+    EVERYAPP_IDENTITY_ISSUER?: string;
+    EVERYAPP_APP_ID?: string;
+    EVERYAPP_DEV?: string;
     POSTHOG_PUBLIC_KEY?: string;
     POSTHOG_HOST?: string;
     BETTER_AUTH_SECRET?: string;
@@ -48,7 +61,11 @@ declare namespace Cloudflare {
 }
 
 interface ImportMetaEnv {
-  readonly AUTH_MODE?: "cloudflare_access" | "local_noauth" | "hosted";
+  readonly AUTH_MODE?:
+    | "cloudflare_access"
+    | "local_noauth"
+    | "hosted"
+    | "everyapp_gateway";
   readonly DATABASE_PROVIDER?: "d1" | "postgres";
   readonly BYPASS_EMAIL_VERIFICATION?: string;
   readonly POSTHOG_PUBLIC_KEY?: string;

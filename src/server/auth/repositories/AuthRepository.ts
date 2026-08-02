@@ -1,4 +1,4 @@
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { member, organization, user as authUser } from "@/db/schema";
 
@@ -28,6 +28,47 @@ async function upsertDelegatedOrganization(input: DelegatedOrganizationInput) {
     });
 }
 
+type OrganizationMemberInput = {
+  id: string;
+  organizationId: string;
+  userId: string;
+  role: string;
+};
+
+async function upsertOrganizationMember(input: OrganizationMemberInput) {
+  const existing = await db.query.member.findFirst({
+    columns: { id: true, role: true },
+    where: and(
+      eq(member.organizationId, input.organizationId),
+      eq(member.userId, input.userId),
+    ),
+  });
+
+  if (!existing) {
+    // Concurrent first-load requests all see "no row" and race to insert the
+    // same deterministic id; onConflictDoNothing makes the losers no-ops.
+    await db
+      .insert(member)
+      .values({
+        id: input.id,
+        organizationId: input.organizationId,
+        userId: input.userId,
+        role: input.role,
+        createdAt: new Date(),
+      })
+      .onConflictDoNothing({ target: member.id });
+
+    return;
+  }
+
+  if (existing.role !== input.role) {
+    await db
+      .update(member)
+      .set({ role: input.role })
+      .where(eq(member.id, existing.id));
+  }
+}
+
 async function findFirstOrganizationIdForUser(userId: string) {
   const [existingMembership] = await db
     .select({ organizationId: member.organizationId })
@@ -52,6 +93,7 @@ async function getHostedUser(userId: string) {
 
 export const AuthRepository = {
   upsertDelegatedOrganization,
+  upsertOrganizationMember,
   findFirstOrganizationIdForUser,
   getHostedUser,
 } as const;

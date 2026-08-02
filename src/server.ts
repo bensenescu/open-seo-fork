@@ -161,7 +161,9 @@ function handleFetch(
   }
 
   if (
-    (authMode === "cloudflare_access" || authMode === "local_noauth") &&
+    (authMode === "cloudflare_access" ||
+      authMode === "local_noauth" ||
+      authMode === "everyapp_gateway") &&
     pathname === MCP_ROUTE
   ) {
     return handleSelfHostedOpenSeoMcpRequest(publicRequest, authMode, env, ctx);

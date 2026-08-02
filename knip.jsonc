@@ -3,6 +3,8 @@
     // Alchemy deploy stack (run by the alchemy CLI, not imported by the app)
     "alchemy.run.ts",
     "alchemy.preview-access.run.ts",
+    // Every App manifest (loaded by the everyapp CLI, not imported by the app)
+    "everyapp.config.ts",
     // Detect Tanstack Start Routes
     "cli-auth.ts",
     "src/start.ts",
